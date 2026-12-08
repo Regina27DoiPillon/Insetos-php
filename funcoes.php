@@ -40,6 +40,140 @@ function csrf_valido($token): bool
  * Busca insetos. $uid marca quais são favoritos desse usuário (0 = ninguém logado).
  * $busca (opcional) filtra por nome, descrição, gênero ou nome do filiado.
  */
+
+/** O usuário logado é administrador? (confere no banco, não só na sessão) */
+function usuario_admin(): bool
+{
+    static $cache = [];
+    $uid = usuario_id();
+    if ($uid <= 0) {
+        return false;
+    }
+    if (!array_key_exists($uid, $cache)) {
+        global $conexao;
+        try {
+            $stmt = mysqli_prepare($conexao, "SELECT 1 FROM usuarios WHERE id_usu = ? AND papel = 'admin'");
+            mysqli_stmt_bind_param($stmt, 'i', $uid);
+            mysqli_stmt_execute($stmt);
+            $cache[$uid] = mysqli_fetch_row(mysqli_stmt_get_result($stmt)) !== null;
+            mysqli_stmt_close($stmt);
+        } catch (mysqli_sql_exception $ex) {
+            error_log('usuario_admin: ' . $ex->getMessage());   // coluna "papel" ainda não existe
+            $cache[$uid] = false;
+        }
+    }
+    return $cache[$uid];
+}
+
+function exigir_admin(): void
+{
+    if (!usuario_logado()) {
+        header('Location: login.php');
+        exit;
+    }
+    if (!usuario_admin()) {
+        http_response_code(403);
+        exit('Acesso restrito ao administrador.');
+    }
+}
+
+function exigir_csrf(): void
+{
+    if (!csrf_valido($_POST['csrf'] ?? null)) {
+        http_response_code(403);
+        exit('Requisição inválida. Volte e tente novamente.');
+    }
+}
+
+/** Mensagem de aviso mostrada uma única vez na próxima página. */
+function flash(string $mensagem, string $tipo = 'ok'): void
+{
+    $_SESSION['flash'] = ['msg' => $mensagem, 'tipo' => $tipo];
+}
+
+function exibir_flash(): void
+{
+    if (empty($_SESSION['flash'])) {
+        return;
+    }
+    $f = $_SESSION['flash'];
+    unset($_SESSION['flash']);
+    echo '<div class="aviso aviso-' . e($f['tipo']) . '" role="status">' . e($f['msg']) . '</div>';
+}
+
+/**
+ * Guarda uma imagem enviada por <input type="file"> em midia/upload/<subpasta>/.
+ * Devolve o caminho relativo ou lança RuntimeException com mensagem em português.
+ */
+function salvar_imagem(?array $arquivo, string $subpasta): string
+{
+    $erro = $arquivo['error'] ?? UPLOAD_ERR_NO_FILE;
+    if ($erro === UPLOAD_ERR_INI_SIZE || $erro === UPLOAD_ERR_FORM_SIZE) {
+        throw new RuntimeException('A imagem é grande demais (máximo 5 MB).');
+    }
+    if ($erro !== UPLOAD_ERR_OK || !is_uploaded_file($arquivo['tmp_name'])) {
+        throw new RuntimeException('Escolha uma imagem para enviar.');
+    }
+    if ($arquivo['size'] > 5 * 1024 * 1024) {
+        throw new RuntimeException('A imagem é grande demais (máximo 5 MB).');
+    }
+
+    // O tipo é descoberto pelo CONTEÚDO do arquivo, não pelo nome enviado.
+    $mime = class_exists('finfo')
+        ? (new finfo(FILEINFO_MIME_TYPE))->file($arquivo['tmp_name'])
+        : (getimagesize($arquivo['tmp_name'])['mime'] ?? '');
+    $extensoes = [
+        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
+        'image/gif'  => 'gif', 'image/avif' => 'avif',
+    ];
+    if (!isset($extensoes[$mime])) {
+        throw new RuntimeException('Formato não aceito. Use JPG, PNG, WEBP, GIF ou AVIF.');
+    }
+
+    $pasta = __DIR__ . '/midia/upload/' . $subpasta;
+    if (!is_dir($pasta) && !mkdir($pasta, 0755, true) && !is_dir($pasta)) {
+        throw new RuntimeException('Não foi possível criar a pasta de imagens.');
+    }
+    $nome = bin2hex(random_bytes(8)) . '.' . $extensoes[$mime];
+    if (!move_uploaded_file($arquivo['tmp_name'], $pasta . '/' . $nome)) {
+        throw new RuntimeException('Não foi possível salvar a imagem.');
+    }
+    return 'midia/upload/' . $subpasta . '/' . $nome;
+}
+
+/** Apaga imagem antiga — só dentro de midia/upload/ (nunca as imagens originais do site). */
+function apagar_upload(?string $caminho): void
+{
+    if (!$caminho || strpos($caminho, 'midia/upload/') !== 0) {
+        return;
+    }
+    $base = realpath(__DIR__ . '/midia/upload');
+    $real = realpath(__DIR__ . '/' . $caminho);
+    if ($base && $real && strpos($real, $base . DIRECTORY_SEPARATOR) === 0 && is_file($real)) {
+        @unlink($real);
+    }
+}
+
+function data_br(?string $data): string
+{
+    $t = $data ? strtotime($data) : false;
+    return $t ? date('d/m/Y H:i', $t) : '';
+}
+
+function listar_filiados(mysqli $conexao): array
+{
+    return mysqli_fetch_all(
+        mysqli_query($conexao, 'SELECT id_fili, nome_filia FROM filiados ORDER BY nome_filia'),
+        MYSQLI_ASSOC
+    );
+}
+
+function icone_lapis(int $px = 22): string
+{
+    return '<img src="midia/icon/lapis.png" alt="" style="width:' . $px . 'px;height:' . $px . 'px;">';
+}
+
+
 function buscar_insetos(mysqli $conexao, int $uid, ?string $busca = null): array
 {
     $sql = "
@@ -79,8 +213,23 @@ function buscar_insetos(mysqli $conexao, int $uid, ?string $busca = null): array
  */
 function card_inseto(array $i, string $secao, bool $logado, string $retorno): void
 {
-    $ancora = "card-{$secao}-{$i['id_inseto']}";
+    $ancora   = "card-{$secao}-{$i['id_inseto']}";
     $favorito = (bool) $i['favorito'];
+    $admin    = usuario_admin();
+
+    $dadosEdicao = [];
+    if ($admin) {
+        foreach (['id_inseto', 'nome_inseto', 'filiado_id', 'descr', 'dominio', 'reino', 'filo',
+                  'classe', 'ordem', 'familia', 'genero', 'especie'] as $campo) {
+            $dadosEdicao[$campo] = $i[$campo] ?? '';
+        }
+    }
+    $classificacao = [
+        'Domínio' => $i['dominio'] ?? '', 'Reino' => $i['reino'] ?? '', 'Filo' => $i['filo'] ?? '',
+        'Classe' => $i['classe'] ?? '', 'Ordem' => $i['ordem'] ?? '', 'Família' => $i['familia'] ?? '',
+        'Gênero' => $i['genero'] ?? '', 'Espécie' => $i['especie'] ?? '',
+    ];
+    $classificacao = array_filter($classificacao, fn($v) => $v !== '' && $v !== null);
     ?>
     <div class="card" style="width: 18rem; scroll-margin-top: 90px;" id="<?= e($ancora) ?>">
         <div class="card-body">
@@ -91,7 +240,12 @@ function card_inseto(array $i, string $secao, bool $logado, string $retorno): vo
 
             <div class="d-flex justify-content-between align-items-center mt-2">
                 <h5 class="mb-0"><?= e($i['nome_inseto']) ?></h5>
-                <?php if ($logado): ?>
+                <?php if ($admin): ?>
+                    <button type="button" class="btn-lapis" data-editar-inseto="<?= e(json_encode($dadosEdicao, JSON_UNESCAPED_UNICODE)) ?>"
+                            title="Editar características" aria-label="Editar <?= e($i['nome_inseto']) ?>">
+                        <?= icone_lapis(24) ?>
+                    </button>
+                <?php elseif ($logado): ?>
                     <form action="favoritar.php" method="POST" class="m-0">
                         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
                         <input type="hidden" name="id_inseto" value="<?= (int) $i['id_inseto'] ?>">
@@ -112,6 +266,17 @@ function card_inseto(array $i, string $secao, bool $logado, string $retorno): vo
                 <small class="fg-3"><em><?= e($i['genero']) ?></em></small>
             <?php endif; ?>
             <p class="card-text fg-2"><?= e($i['descr']) ?></p>
+
+            <?php if ($classificacao): ?>
+                <details class="classificacao">
+                    <summary>Classificação</summary>
+                    <dl>
+                        <?php foreach ($classificacao as $rotulo => $valor): ?>
+                            <dt><?= e($rotulo) ?></dt><dd><?= e($valor) ?></dd>
+                        <?php endforeach; ?>
+                    </dl>
+                </details>
+            <?php endif; ?>
         </div>
     </div>
     <?php

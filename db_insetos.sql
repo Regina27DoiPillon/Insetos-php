@@ -65,3 +65,53 @@ insert into insetos(nome_inseto, filiado_id, img, genero, descr) values
 ('Besouro Fogo', 12, 'midia/upload/insetos/8.jfif', 'Pyrophorus', 'Um besouro que emite luz bioluminescente, igual vaga-lumes terrestres.'),
 ('Libélula', 31, 'midia/upload/insetos/9.avif', '', 'Um "dragão" da água.');
 
+
+
+alter table usuarios add column papel varchar(10) not null default 'usuario';
+update usuarios set papel = 'admin' where email = 'superadmin@gmail.com';
+create table if not exists banners(
+    id_banner int primary key auto_increment,
+    posicao int not null unique,
+    img varchar(250) not null,
+    alt varchar(250),
+    atualizado_em timestamp default current_timestamp on update current_timestamp
+);
+insert ignore into banners(posicao, img, alt) values
+(1, 'midia/img/Abelhas-Safra-de-mel.jpg', 'abelha na colmeia'),
+(2, 'midia/img/besouro-verde.jpg', 'besouro verde'),
+(3, 'midia/img/borboleta.png', 'borboleta monarca na flor');
+
+create table if not exists cards_info(
+    id_card int primary key auto_increment,
+    posicao int not null unique,
+    titulo varchar(100) not null,
+    texto varchar(500) not null,
+    img varchar(250),
+    atualizado_em timestamp default current_timestamp on update current_timestamp
+);
+insert ignore into cards_info(posicao, titulo, texto, img) values
+(1, 'Polinizadores', 'Some quick example text to build on the card title and make up the bulk of the card’s content.', 'midia/img/abelha-flor.jpg'),
+(2, 'Exoesqueletos', 'Some quick example text to build on the card title and make up the bulk of the card’s content.', 'midia/img/besouro-japones.jpg'),
+(3, 'Migrações', 'Some quick example text to build on the card title and make up the bulk of the card’s content.', 'midia/img/varias-monarcas.jpg');
+
+create table if not exists visitas(
+    id_visita int primary key auto_increment,
+    usu_id int not null,
+    filiado_id int not null,
+    data_visita datetime not null,
+    pessoas int not null default 1,
+    obs varchar(500),
+    status varchar(12) not null default 'pendente',
+    criado_em timestamp default current_timestamp,
+    foreign key (usu_id) references usuarios(id_usu) on delete cascade,
+    foreign key (filiado_id) references filiados(id_fili) on delete cascade
+);
+
+create table if not exists pedidos_exclusao(
+    id_pedido int primary key auto_increment,
+    usu_id int not null,
+    motivo varchar(500),
+    status varchar(10) not null default 'pendente',
+    criado_em timestamp default current_timestamp,
+    foreign key (usu_id) references usuarios(id_usu) on delete cascade
+);

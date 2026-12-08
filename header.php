@@ -10,7 +10,7 @@ $buscaAtual = trim($_GET['busca'] ?? '');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($titulo ?? 'Encitopéia') ?></title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css">
-    
+    <link rel="stylesheet" href="admin.css">
     
 </head>
 <body style="width:100%;">

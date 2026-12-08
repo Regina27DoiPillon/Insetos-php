@@ -1,5 +1,5 @@
     <br>
-    <footer style="width:100%; display:flex; flex-direction:column; align-intems:center; justify-content:center;">
+    <footer style="width:100%; display:flex; flex-direction:column; align-intems:center; justify-content:center; margin-top: auto;">
         <div style="width:auto; display:flex; flex-direction:row; align-intems:center; justify-content:center; gap:30px;">
             <div>
                 <h5>Venha conhecer!</h5>
