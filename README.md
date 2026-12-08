@@ -1,4 +1,4 @@
-# Encitopédia — configuração
+<!-- # Encitopédia — configuração
 
 ## 1. Requisitos
 - XAMPP / WAMP / Laragon (Apache + PHP 8+ + MySQL/MariaDB)
@@ -29,3 +29,4 @@ Em `conexao.php` (padrão: usuário `root`, sem senha):
 ## 5. Mudanças no banco (db_insetos.sql)
 - `usuarios.senha` agora é `varchar(255)` (guarda o hash de `password_hash()`; `varchar(20)` não comporta).
 - `usuarios.cpf` foi substituído por `telefone` e `data_nasc`, que são os campos do formulário de cadastro.
+ -->
