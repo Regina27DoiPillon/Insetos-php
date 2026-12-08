@@ -1,0 +1,59 @@
+
+*{
+    padding: 0;
+    margin: 0;
+    font-family: 'Times New Roman', Times, serif;
+    font-size: medium;
+}
+.container{
+    height: 50vh;
+    width: 30vw;
+    border-radius: 10px;
+    background-color: antiquewhite;
+}
+.criar-conta button :first-child{
+    margin-left: 0;
+}
+.flex{
+    display: flex;
+}
+.row{
+    flex-direction: row;
+}
+.column{
+    flex-direction: column;
+}
+
+input{
+    width: 15vw;
+}
+.centro-nova-conta{
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+}
+.wrap{
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+.nowrap{
+    display: flex;
+    flex-wrap: nowrap;
+}
+.index-responsividade{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+header {
+    position: fixed;
+    top: 0;
+    z-index: 1000;
+    width: 100%;                      /* necessário por causa do body com align-items:center */
+    background-color: antiquewhite;   /* sem fundo, o conteúdo aparece por trás */
+}
